@@ -35,12 +35,15 @@ export function componentExportBounds(instance: ComponentInstance, options: Comp
       [attrs.refLabelPrefix, model.refLabelPrefixFontSize],
       [attrs.refLabelHead, model.refLabelHeadFontSize],
       [attrs.refLabelTail, model.refLabelTailFontSize],
+      [attrs.refLabelArgument, model.refLabelHeadFontSize],
       [attrs.refLabelValue, model.refLabelValueFontSize],
       [attrs.refLabelValueHead, model.refLabelValueFontSize],
       [attrs.refLabelValueTail, model.refLabelTailFontSize]
     ] as const;
-    spans.forEach(([span, fontSize]) => addText(span.text, span.x, span.y, fontSize,
-      span.textAnchor, attrs.refLabel.dominantBaseline, attrs.refLabel.transform));
+    for (const [span, fontSize] of spans) {
+      if (span) addText(span.text, span.x, span.y, fontSize,
+        span.textAnchor, attrs.refLabel.dominantBaseline, attrs.refLabel.transform);
+    }
   }
   if (model.showSymbolLabel && model.labelText) {
     const layout = model.labelLayout;

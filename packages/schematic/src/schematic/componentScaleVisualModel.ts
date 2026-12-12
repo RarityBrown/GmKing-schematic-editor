@@ -11,13 +11,16 @@ type Appearance = ReturnType<typeof resolveRazaviComponentVisualModel>;
 
 /** Scale artwork separately from readable text and the fixed-width terminal leads. */
 export function scaleComponentAppearance(base: Appearance, instance: ComponentInstance, def: ComponentDef, frame: Rect, scale: number, flipReferenceLabelSide = false): Appearance {
-  if (scale === 1) return base;
+  if (scale === 1) {
+    if (base.refLabelAttrs.referenceFit) fitCenteredReference(base, scale, instance.rotation);
+    return base;
+  }
   const result = { ...base, def, frameBox: frame };
   const valueText = [base.refLabelAttrs.refLabelValue, base.refLabelAttrs.refLabelValueHead, base.refLabelAttrs.refLabelValueTail].map(span => span.text).join("");
   result.refLabelAttrs = componentNameLabelAttrs(instance, def, frame, componentSymbolBounds(def), componentLabelVisible(instance), valueText, flipReferenceLabelSide);
 
   // Centered names are internal text too (amp, impedance, rectangle, etc.).
-  if (def.centeredRefLabel) fitCenteredReference(result, scale);
+  if (def.centeredRefLabel) fitCenteredReference(result, scale, instance.rotation);
 
   const layout = base.labelLayout;
   const internal = instance.type !== "vdd" && instance.type !== "annotation";
@@ -43,22 +46,45 @@ export function scaleComponentAppearance(base: Appearance, instance: ComponentIn
   return result;
 }
 
-function fitCenteredReference(model: Appearance, scale: number) {
+/** Keep an upright label inside both the base and the sloping sides of a rotated triangle. */
+function triangleLabelFit(model: Appearance, width: number, scale: number, rotation: number) {
+  const { type } = model.def;
+  if (type !== "amp" && type !== "opAmp" && type !== "diffAmp") return 1;
+  const triangle = svgPathBounds(type === "amp" ? model.accentPath : model.path);
+  if (!triangle || !triangle.height) return 1;
+  const x = model.refLabelAttrs.refLabel.x + model.frameBox.x;
+  const fromBase = (model.mirrored ? model.def.size.width - x : x) - triangle.x * scale;
+  const toTip = triangle.width * scale - fromBase;
+  const slope = 2 * triangle.width / triangle.height;
+  const margin = (type === "amp" ? model.accentStrokeWidth : model.symbolStrokeWidth) / 2 + 2 * scale;
+  const height = model.refLabelHeadFontSize * 1.1;
+  const [along, across] = rotation % 180 === 0 ? [width, height] : [height, width];
+  return Math.min(2 * (fromBase - margin) / along,
+    2 * (toTip - margin * Math.hypot(1, slope)) / (along + slope * across));
+}
+
+function fitCenteredReference(model: Appearance, scale: number, rotation: number) {
   const attrs = model.refLabelAttrs;
   const pairs = [
     ["refLabelSign", "refLabelSignFontSize"], ["refLabelPrefix", "refLabelPrefixFontSize"],
     ["refLabelHead", "refLabelHeadFontSize"], ["refLabelTail", "refLabelTailFontSize"],
+    ["refLabelArgument", "refLabelHeadFontSize"],
     ["refLabelValue", "refLabelValueFontSize"], ["refLabelValueHead", "refLabelValueFontSize"],
     ["refLabelValueTail", "refLabelTailFontSize"]
   ] as const;
-  const width = pairs.reduce((sum, [key, font]) => sum + measureSymbolText(attrs[key].text, model[font]), 0);
-  const fit = Math.min(1, Math.max(1, model.def.size.width - 48 * scale) / Math.max(1, width),
+  const width = attrs.referenceFit?.width
+    ?? pairs.reduce((sum, [key, font]) => sum + measureSymbolText(attrs[key]?.text ?? "", model[font]), 0);
+  const fit = Math.min(1, attrs.referenceFit ? triangleLabelFit(model, width, scale, rotation) : 1,
+    Math.max(1, model.def.size.width - 48 * scale) / Math.max(1, width),
     Math.max(1, model.def.size.height - 44 * scale) / model.refLabelHeadFontSize);
   if (fit === 1) return;
   const center = attrs.refLabel;
+  const centerY = attrs.referenceFit?.centerY ?? center.y;
   pairs.forEach(([key]) => {
-    attrs[key].x = center.x + (attrs[key].x - center.x) * fit;
-    attrs[key].y = center.y + (attrs[key].y - center.y) * fit;
+    const span = attrs[key];
+    if (!span) return;
+    span.x = center.x + (span.x - center.x) * fit;
+    span.y = centerY + (span.y - centerY) * fit;
   });
   for (const font of new Set(pairs.map(([, font]) => font))) model[font] *= fit;
 }

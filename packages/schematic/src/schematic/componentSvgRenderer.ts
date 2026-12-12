@@ -118,6 +118,7 @@ function renderReferenceLabel(model: ReturnType<typeof resolveComponentVisualMod
     absoluteRefText("refLabelPrefix", attrs.refLabelPrefix, model.refLabelPrefixFontSize, "normal", attrs.refLabel.dominantBaseline),
     absoluteRefText("refLabelHead", attrs.refLabelHead, model.refLabelHeadFontSize, "italic", attrs.refLabel.dominantBaseline),
     absoluteRefText("refLabelTail", attrs.refLabelTail, model.refLabelTailFontSize, "normal", attrs.refLabel.dominantBaseline),
+    absoluteRefText("refLabelArgument", attrs.refLabelArgument, model.refLabelHeadFontSize, "normal", attrs.refLabel.dominantBaseline),
     absoluteRefText("refLabelValue", attrs.refLabelValue, model.refLabelValueFontSize, "normal", attrs.refLabel.dominantBaseline),
     absoluteRefText("refLabelValueHead", attrs.refLabelValueHead, model.refLabelValueFontSize, "italic", attrs.refLabel.dominantBaseline),
     absoluteRefText("refLabelValueTail", attrs.refLabelValueTail, model.refLabelTailFontSize, "normal", attrs.refLabel.dominantBaseline)
@@ -126,13 +127,21 @@ function renderReferenceLabel(model: ReturnType<typeof resolveComponentVisualMod
 
 function absoluteRefText(
   selector: string,
-  attrs: { text: string; x?: number; y?: number; textAnchor?: string },
+  attrs: { text: string; x?: number; y?: number; textAnchor?: string; italics?: { start: number; end: number }[] } | undefined,
   fontSize: number,
   fontStyle: "normal" | "italic",
   dominantBaseline?: string
 ) {
-  if (!attrs.text) return "";
-  return `<text data-selector="${selector}" x="${number(attrs.x ?? 0)}" y="${number(attrs.y ?? 0)}"${svgAttr("text-anchor", attrs.textAnchor)}${svgAttr("dominant-baseline", dominantBaseline)} font-weight="700" font-style="${fontStyle}" font-size="${number(fontSize)}">${escapeHtml(attrs.text)}</text>`;
+  if (!attrs?.text) return "";
+  let content = "";
+  let cursor = 0;
+  for (const { start, end } of attrs.italics ?? []) {
+    content += escapeHtml(attrs.text.slice(cursor, start));
+    content += `<tspan font-style="italic">${escapeHtml(attrs.text.slice(start, end))}</tspan>`;
+    cursor = end;
+  }
+  content += escapeHtml(attrs.text.slice(cursor));
+  return `<text data-selector="${selector}" x="${number(attrs.x ?? 0)}" y="${number(attrs.y ?? 0)}"${svgAttr("text-anchor", attrs.textAnchor)}${svgAttr("dominant-baseline", dominantBaseline)} font-weight="700" font-style="${fontStyle}" font-size="${number(fontSize)}">${content}</text>`;
 }
 
 function renderPorts(model: ReturnType<typeof resolveComponentVisualModel>) {

@@ -1,6 +1,6 @@
 import { voltageSourceDisplayValue } from "./voltageSourceModel";
-import { splitComponentName } from "./componentNameFormat";
-export { splitComponentName } from "./componentNameFormat";
+import { formatComponentReference, splitComponentName } from "./componentNameFormat";
+export { splitComponentName, splitIndexedComponentName } from "./componentNameFormat";
 import { resolveComponentDef } from "./catalog";
 import {
   componentGainPolarity,
@@ -100,17 +100,6 @@ const REF_LABEL_MARGIN = 6;
 const TWO_TERMINAL_REF_LABEL_MARGIN = 2;
 const TRANSISTOR_REF_LABEL_SOURCE_BIAS = 0.7;
 
-export function splitIndexedComponentName(ref: string) {
-  const match = /^([+\-−]?(?:\p{Nd}+(?:\.\p{Nd}*)?|\.\p{Nd}+)?)(\p{L}+)(\p{Nd}*)$/u.exec(ref);
-  if (!match) return { prefix: ref, head: "", tail: "", literal: true };
-  return {
-    prefix: (match[1] ?? "").replace(/^-/, "−"),
-    head: match[2] ?? "",
-    tail: match[3] ?? "",
-    literal: false
-  };
-}
-
 function approximateArialBoldAdvanceEm(character: string) {
   if (character === "+" || character === "−" || character === "-") return 0.584;
   if (/\d/.test(character)) return 0.556;
@@ -136,8 +125,16 @@ function approximateArialBoldTextWidth(text: string, fontSize: number) {
   return Array.from(text).reduce((width, character) => width + approximateArialBoldAdvanceEm(character) * fontSize, 0);
 }
 
+function argumentWidth(text: string, fontSize: number) {
+  return Array.from(text).reduce((width, character) => {
+    const em = character === "(" || character === ")" ? 0.333
+      : character === "ω" || character === "π" ? 0.8 : approximateArialBoldAdvanceEm(character);
+    return width + em * fontSize;
+  }, 0);
+}
+
 type RefLabelTextAnchor = "start" | "middle" | "end";
-type RefLabelSegmentId = "sign" | "prefix" | "head" | "tail" | "value";
+type RefLabelSegmentId = "sign" | "prefix" | "head" | "tail" | "argument" | "value";
 
 function refLabelXLayout(
   anchorX: number,
@@ -146,6 +143,7 @@ function refLabelXLayout(
   prefix: string,
   head: string,
   tail: string,
+  argument: string,
   value: string,
   fontSizes: {
     sign: number;
@@ -162,6 +160,7 @@ function refLabelXLayout(
     { id: "prefix" as const, text: prefix, width: approximateArialBoldTextWidth(prefix, fontSizes.prefix) },
     { id: "head" as const, text: head, width: approximateArialBoldTextWidth(head, fontSizes.head) },
     { id: "tail" as const, text: tail, width: approximateArialBoldTextWidth(tail, fontSizes.tail) },
+    { id: "argument" as const, text: argument, width: argumentWidth(argument, fontSizes.head) },
     { id: "value" as const, text: value, width: valueWidth }
   ].filter((segment) => segment.text.length > 0);
   const totalWidth = segments.reduce((width, segment) => width + segment.width, 0)
@@ -176,16 +175,17 @@ function refLabelXLayout(
     prefix: anchorX,
     head: anchorX,
     tail: anchorX,
+    argument: anchorX,
     value: anchorX
   };
-  const widths: Record<RefLabelSegmentId, number> = { sign: 0, prefix: 0, head: 0, tail: 0, value: 0 };
+  const widths: Record<RefLabelSegmentId, number> = { sign: 0, prefix: 0, head: 0, tail: 0, argument: 0, value: 0 };
   segments.forEach((segment, index) => {
     starts[segment.id] = cursor;
     widths[segment.id] = segment.width;
     cursor += segment.width;
     if (index < segments.length - 1) cursor += segmentGap;
   });
-  return { starts, widths };
+  return { starts, widths, totalWidth };
 }
 
 function normalizeRotation(rotation: number) {
@@ -327,13 +327,14 @@ export function componentNameLabelAttrs(
     def,
     flipReferenceLabelSide
   );
-  const name = !showName
-    ? { prefix: "", head: "", tail: "", literal: true }
-    : def.nameFormat === "literal"
-    ? { prefix: instance.ref, head: "", tail: "", literal: true }
-    : def.nameFormat === "indexed"
-      ? splitIndexedComponentName(instance.ref)
-    : splitComponentName(instance.ref);
+  const name = formatComponentReference(showName ? instance.ref : "", def.nameFormat);
+  // A top label's subscript extends below its anchor. Preserve the usual gap to the symbol.
+  if (name.tail && (name.argument || def.nameFormat === "indexed") && alignment.dominantBaseline === "text-after-edge") {
+    const above = anchor.y < symbolBox.y;
+    const gap = above ? symbolBox.y - anchor.y : anchor.y - symbolBox.y - symbolBox.height;
+    const clearance = TWO_TERMINAL_REF_LABEL_MARGIN + ORDINARY_REF_LABEL_SUBSCRIPT_CENTER_OFFSET_Y;
+    localAnchor.y += (above ? -1 : 1) * Math.max(0, clearance - gap);
+  }
   const polarity = componentGainPolarity(instance);
   const sign = showName && def.centeredRefLabel
     ? (polarity === "positive" ? "+" : polarity === "negative" ? "−" : "")
@@ -368,6 +369,7 @@ export function componentNameLabelAttrs(
     name.prefix,
     name.head,
     name.tail,
+    name.argument?.text ?? "",
     valueText,
     {
       sign: signFontSize,
@@ -425,9 +427,11 @@ export function componentNameLabelAttrs(
           textAnchor: "middle"
         }
       : { text: name.head, x: labelX.starts.head, y: headY, textAnchor: "start" },
-    refLabelTail: centered
-      ? { text: name.tail, x: labelX.starts.tail, y: tailY, textAnchor: "start" }
-      : { text: name.tail, x: labelX.starts.tail, y: tailY, textAnchor: "start" },
+    refLabelTail: { text: name.tail, x: labelX.starts.tail, y: tailY, textAnchor: "start" },
+    refLabelArgument: name.argument && {
+      ...name.argument, x: labelX.starts.argument, y: headY, textAnchor: "start"
+    },
+    referenceFit: name.argument && centered ? { width: labelX.totalWidth, centerY: localAnchor.y } : undefined,
     refLabelValue: {
       text: valuePrefix,
       x: labelX.starts.value,

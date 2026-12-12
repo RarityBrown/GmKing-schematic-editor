@@ -90,6 +90,7 @@ export const SymbolElement = (dia.Element as any).define(
           { tagName: "text", selector: "refLabelPrefix" },
           { tagName: "text", selector: "refLabelHead" },
           { tagName: "text", selector: "refLabelTail" },
+          { tagName: "text", selector: "refLabelArgument" },
           { tagName: "text", selector: "refLabelValue" },
           { tagName: "text", selector: "refLabelValueHead" },
           { tagName: "text", selector: "refLabelValueTail" }
@@ -103,6 +104,7 @@ export const SymbolElement = (dia.Element as any).define(
           { tagName: "text", selector: "centeredRefLabelPrefix" },
           { tagName: "text", selector: "centeredRefLabelHead" },
           { tagName: "text", selector: "centeredRefLabelTail" },
+          { tagName: "text", selector: "centeredRefLabelArgument" },
           { tagName: "text", selector: "centeredRefLabelValue" }
         ]
       },
@@ -131,6 +133,19 @@ function componentCellAttrsFromModel(model: ReturnType<typeof resolveComponentVi
   const centeredRefLabel = !!model.def.centeredRefLabel;
   const showOrdinaryRefLabel = model.showRefLabel && !centeredRefLabel;
   const showCenteredRefLabel = model.showRefLabel && centeredRefLabel;
+  const argument = model.refLabelAttrs.refLabelArgument;
+  const argumentAttrs = (visible: boolean) => visible && argument ? {
+    text: argument.text,
+    annotations: argument.italics.map(range => ({ ...range, attrs: { "font-style": "italic" } })),
+    x: argument.x,
+    y: argument.y,
+    textAnchor: argument.textAnchor,
+    dominantBaseline: model.refLabelAttrs.refLabel.dominantBaseline,
+    fontWeight: 700,
+    fontStyle: "normal",
+    fontSize: model.refLabelHeadFontSize,
+    pointerEvents: "none"
+  } : { text: "", annotations: [] };
   const offset = { x: -model.frameBox.x, y: -model.frameBox.y };
   const symbolTransform = model.mirrored
     ? `matrix(${-model.artworkScale} 0 0 ${model.artworkScale} ${model.def.size.width - model.frameBox.x} ${offset.y})`
@@ -330,6 +345,7 @@ function componentCellAttrsFromModel(model: ReturnType<typeof resolveComponentVi
       fontSize: model.refLabelTailFontSize,
       pointerEvents: "none"
     },
+    refLabelArgument: argumentAttrs(showOrdinaryRefLabel),
     refLabelValueHead: {
       ...model.refLabelAttrs.refLabelValueHead,
       text: showOrdinaryRefLabel ? model.refLabelAttrs.refLabelValueHead.text : "",
@@ -407,6 +423,7 @@ function componentCellAttrsFromModel(model: ReturnType<typeof resolveComponentVi
       fontSize: model.refLabelTailFontSize,
       pointerEvents: "none"
     },
+    centeredRefLabelArgument: argumentAttrs(showCenteredRefLabel),
     centeredRefLabelValue: {
       text: showCenteredRefLabel ? model.refLabelAttrs.refLabelValue.text : "",
       x: model.refLabelAttrs.refLabelValue.x,
