@@ -15,6 +15,7 @@ export type SchematicPropertyEditKind =
   | `triangle-pins:${"ab" | "bc" | "ca"}`
   | "component-ref"
   | "component-value"
+  | "component-mux-inputs"
   | "component-color"
   | "network-color"
   | "wire-digital-label"

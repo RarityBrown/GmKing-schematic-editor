@@ -14,7 +14,7 @@ import { buildSchematicPropertyPanelInput } from "../../../src/schematic/propert
 import { parseSchematicContent, serializeSchematicContent } from "../../../src/schematic/schematicDocumentCodec";
 import { beginSelectionMoveTransaction, applySelectionMoveTransaction } from "../../../src/schematic/selection/selectionMoveTransaction";
 import { beginWireSegmentMove, projectWireSegmentMove, syncWireSegmentMoveTopology } from "../../../src/schematic/wire/wireSegmentMoveModel";
-import type { ComponentType, WireRouteMode } from "../../../src/schematic/types";
+import { GRID_SIZE, type ComponentType, type WireRouteMode } from "../../../src/schematic/types";
 import { fixtureComponent, fixtureWire } from "../support/fixtures";
 
 const optionalPins = Object.values(COMPONENT_CATALOG).filter(def => def.editablePinVisibility).flatMap(def =>
@@ -34,7 +34,9 @@ function fixture(type: ComponentType, pinId: string, options: {
   setComponentPinVisibility(component, pinId, true);
   const point = componentPinPoint(component, pinId);
   const horizontal = Math.abs(point.x - component.x) > Math.abs(point.y - component.y);
-  const tangent = horizontal ? { x: 0, y: 20 } : { x: 20, y: 0 };
+  // Keep the interior probe within one grid step of the target pin.
+  const step = options.interior ? GRID_SIZE : 2 * GRID_SIZE;
+  const tangent = horizontal ? { x: 0, y: step } : { x: step, y: 0 };
   const outside = horizontal
     ? { x: point.x + Math.sign(point.x - component.x) * 80, y: point.y }
     : { x: point.x, y: point.y + Math.sign(point.y - component.y) * 80 };

@@ -47,6 +47,9 @@ import {
 } from "./passiveSymbols";
 import { groundHorizontalSymbol, groundSymbol, vddHorizontalSymbol, vddSymbol } from "./groundSymbols";
 import { antennaBodySymbol, antennaLeadSymbol } from "./antennaSymbols";
+import { muxOutlineSymbol } from "./muxSymbols";
+import { datapathAdderOutline } from "./adderSymbols";
+import { DATAPATH_ADDER_SYMBOL } from "../adderModel";
 import {
   analogBufferSymbol,
   analogBufferTriangleSymbol,
@@ -183,6 +186,21 @@ const SYMBOL_DEFINITIONS: Record<string, SymbolDefinition> = {
   antenna: {
     body: antennaLeadSymbol,
     accent: antennaBodySymbol,
+    accentStrokeWidth: (lineWidth) => 2 * lineWidth
+  },
+  mux: {
+    body: () => "",
+    accent: muxOutlineSymbol,
+    accentStrokeWidth: (lineWidth) => 2 * lineWidth
+  },
+  adder: {
+    body: () => "",
+    accent: rectangleFrameSymbol,
+    accentStrokeWidth: (lineWidth) => 2 * lineWidth
+  },
+  [DATAPATH_ADDER_SYMBOL]: {
+    body: () => "",
+    accent: datapathAdderOutline,
     accentStrokeWidth: (lineWidth) => 2 * lineWidth
   },
   voltageSource: { body: voltageSourceSymbol },

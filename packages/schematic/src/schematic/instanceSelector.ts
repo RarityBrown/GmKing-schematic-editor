@@ -717,17 +717,23 @@ function paletteSearchNames(item: InstancePaletteItem): readonly string[] {
 export function findInstancePaletteMatches(query: string): InstancePaletteItem[] {
   const normalized = query.trim().toLowerCase();
   if (!normalized) return [];
+  const exactMatches: InstancePaletteItem[] = [];
   const prefixMatches: InstancePaletteItem[] = [];
+  const aliasPrefixMatches: InstancePaletteItem[] = [];
   const substringMatches: InstancePaletteItem[] = [];
-  INSTANCE_PALETTE_ORDER.forEach((item) => {
-    const names = paletteSearchNames(item).map(name => name.toLowerCase());
-    if (names.some(name => name.startsWith(normalized))) {
+  for (const item of INSTANCE_PALETTE_ORDER) {
+    const [name, ...aliases] = paletteSearchNames(item).map(name => name.toLowerCase());
+    if (name === normalized) {
+      exactMatches.push(item);
+    } else if (name.startsWith(normalized)) {
       prefixMatches.push(item);
-    } else if (names.some(name => name.includes(normalized))) {
+    } else if (aliases.some(alias => alias.startsWith(normalized))) {
+      aliasPrefixMatches.push(item);
+    } else if (name.includes(normalized) || aliases.some(alias => alias.includes(normalized))) {
       substringMatches.push(item);
     }
-  });
-  return [...prefixMatches, ...substringMatches];
+  }
+  return [...exactMatches, ...prefixMatches, ...aliasPrefixMatches, ...substringMatches];
 }
 
 function paletteItemId(value: string | undefined): InstancePaletteItem | null {

@@ -276,6 +276,8 @@ export class SchematicPropertyInteractionController {
       onComponentVariantChange: (value) => this.setSelectedComponentVariant(value),
       onComponentScaleChange: scale => this.run({ kind: "component-scale", scale }),
       onComponentClockChange: (value) => this.setSelectedComponentClock(value),
+      onMuxSelectModeChange: (mode) => this.run({ kind: "component-mux-select", mode }),
+      onMuxInputCountCommit: (value) => this.commit("component-mux-inputs", { kind: "component-mux-inputs", value }),
       onComponentDffSettingChange: (property, value) =>
         this.setSelectedComponentDffSetting(property, value),
       onComponentTimeDomainChange: (value) => this.setSelectedComponentTimeDomain(value),

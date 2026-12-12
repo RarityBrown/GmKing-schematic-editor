@@ -64,6 +64,11 @@ import {
   DEFAULT_CONVERTER_BITS
 } from "./converterModel";
 import { componentClockForInstance } from "./clockModel";
+import { DEFAULT_MUX_INPUTS, muxGeometry, muxInputCount, muxSelectMode } from "./muxModel";
+import {
+  ADDER_PINS, ADDER_SIZE, DATAPATH_ADDER_PINS, DATAPATH_ADDER_SIZE,
+  DATAPATH_ADDER_SYMBOL, DATAPATH_ADDER_VIEW, DEFAULT_ADDER_VIEW
+} from "./adderModel";
 import { voltageSourceFieldValue } from "./voltageSourceModel";
 import {
   DEFAULT_SPNT_THROW_COUNT, SPNT_POSITION_VALUE_KEY,
@@ -636,7 +641,7 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDef> = {
   battery: twoTerminal("battery", "BAT", "battery", "V", "battery", VOLTAGE_VALUE),
   iprobe: twoTerminal("iprobe", "IP", "iprobe", "IP", "iprobe"),
   diffProbe: twoTerminal("diffProbe", "VP", "diffprobe", "VP", "diffProbe"),
-  plus: circularOperator("plus", "+", "SUM", true),
+  plus: { ...circularOperator("plus", "+", "SUM", true), aliases: ["adder"] },
   multiply: circularOperator("multiply", "×", "MUL"),
   adc: component({
     type: "adc",
@@ -792,12 +797,44 @@ export const COMPONENT_CATALOG: Record<ComponentType, ComponentDef> = {
     pins: INVERTER_PINS,
     symbol: "digitalBuffer"
   }),
+  mux: component({
+    ...muxGeometry(DEFAULT_MUX_INPUTS, "off", false),
+    type: "mux",
+    label: "MUX",
+    hotLabel: "mux",
+    aliases: ["multiplexer"],
+    terminalClass: "dynamic",
+    symbol: "mux",
+    valuePrefix: "MUX",
+    nameFormat: "indexed",
+    defaultLabelVisible: false
+  }),
   and: logicGate("and", "AND"),
   nand: logicGate("nand", "NAND"),
   or: logicGate("or", "OR"),
   nor: logicGate("nor", "NOR"),
   xor: logicGate("xor", "XOR"),
   xnor: logicGate("xnor", "XNOR"),
+  adder: component({
+    type: "adder",
+    label: "ADD",
+    hotLabel: "adder",
+    aliases: ["plus"],
+    terminalClass: "fiveTerminal",
+    valuePrefix: "ADD",
+    nameFormat: "indexed",
+    defaultLabelVisible: false,
+    size: ADDER_SIZE,
+    pins: [...ADDER_PINS],
+    symbol: "adder",
+    editablePinVisibility: true,
+    editablePinVisibilityIds: ["cin", "cout"],
+    defaultVariantId: DEFAULT_ADDER_VIEW,
+    variants: [
+      { id: DEFAULT_ADDER_VIEW, label: "Box", terminalClass: "fiveTerminal", size: ADDER_SIZE, pins: [...ADDER_PINS], symbol: "adder" },
+      { id: DATAPATH_ADDER_VIEW, label: "Datapath", terminalClass: "fiveTerminal", size: DATAPATH_ADDER_SIZE, pins: [...DATAPATH_ADDER_PINS], symbol: DATAPATH_ADDER_SYMBOL }
+    ]
+  }),
   dff: component({
     type: "dff",
     label: "DFF",
@@ -1000,7 +1037,9 @@ export const PALETTE_ORDER: ComponentType[] = [
   "nor",
   "xor",
   "xnor",
+  "adder",
   "dff",
+  "mux",
   "analogBuffer",
   "amp",
   "gm",
@@ -1045,6 +1084,12 @@ export function resolveComponentPinOptions(component: ComponentInstance | Compon
 
 function resolveComponentConfiguration(component: ComponentInstance | ComponentType): ComponentDef {
   const base = typeof component === "string" ? COMPONENT_CATALOG[component] : COMPONENT_CATALOG[component.type];
+  if (base.type === "mux" && typeof component !== "string") {
+    return {
+      ...base,
+      ...muxGeometry(muxInputCount(component), muxSelectMode(component), componentClockForInstance(component) !== "none")
+    };
+  }
   if (base.type === "triangle" && typeof component !== "string") {
     const settings = triangleSettings(component);
     return { ...base, size: triangleSize(settings), pins: [...trianglePinGeometry(settings), ...triangleVertexPinGeometry(settings)].map(lead => lead.pin), bodyPolygon: TRIANGLE_VERTICES.map(vertex => settings.vertices[vertex]) };
@@ -1092,10 +1137,9 @@ function resolveComponentConfiguration(component: ComponentInstance | ComponentT
       pins: rectanglePins(settings)
     };
   }
-  const requestedVariantId = typeof component === "string"
+  const variantId = typeof component === "string"
     ? base.defaultVariantId
     : component.variantId ?? base.defaultVariantId;
-  const variantId = requestedVariantId;
   const variant = variantId ? base.variants?.find((candidate) => candidate.id === variantId) : undefined;
   const resolved = variant ? {
     ...base,

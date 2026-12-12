@@ -6,6 +6,7 @@ import { MAX_NOTE_FONT_SIZE_PX, MIN_NOTE_FONT_SIZE_PX } from "./notes/noteSizing
 import { NOTE_WIDTH_INPUT_MAX, NOTE_WIDTH_INPUT_MIN } from "./notes/noteProperties";
 import { PAPER_COLOR_PRESETS, NOTE_BACKGROUND_COLOR_PRESETS } from "../shared/color";
 import { SYMBOL_TEMPLATES } from "./symbolTemplateModel";
+import { DEFAULT_MUX_INPUTS, MAX_MUX_INPUTS } from "./muxModel";
 
 const SCHEMATIC_COLOR_PRESETS = PAPER_COLOR_PRESETS.filter((preset) => preset.color !== DEFAULT_COMPONENT_COLOR);
 
@@ -277,6 +278,17 @@ function componentProperties<T extends object>(el: UiBuilder<T>["el"]) {
       el("select", { "aria-label": "Inductor layout", "data-property-inductor-layout": true })
     ),
     el("div", { class: "property-vsource-fields", "data-property-vsource-fields": true, hidden: true }),
+    el("label", { class: "property-row", "data-property-mux-inputs-row": true, hidden: true },
+      el("span", {}, "Inputs"),
+      el("input", {
+        type: "number", min: String(DEFAULT_MUX_INPUTS), max: String(MAX_MUX_INPUTS), step: "1",
+        "aria-label": "MUX inputs", "data-property-mux-inputs": true
+      })
+    ),
+    el("div", { class: "property-row", "data-property-mux-select-row": true, hidden: true },
+      el("span", {}, "Select lines"),
+      el("div", { class: "property-segmented", role: "group", "aria-label": "MUX select lines", "data-property-mux-select": true })
+    ),
     el("div", { class: "property-row", "data-property-clock-row": true, hidden: true },
       el("span", {}, "Clock"),
       el("div", { class: "property-choice-control" },

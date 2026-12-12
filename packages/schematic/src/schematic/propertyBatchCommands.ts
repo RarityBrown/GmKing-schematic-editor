@@ -1,6 +1,7 @@
 import { setComponentScale, supportsComponentScale, type ComponentScale } from "./componentScaleModel";
 import { setVoltageSourceField } from "./voltageSourceModel";
 import { SPNT_POSITION_VALUE_KEY, spntPosition } from "./spntSwitchModel";
+import { isMuxSelectMode, setMuxInputCount, setMuxSelectMode, type MuxSelectMode } from "./muxModel";
 import { setTrianglePinCount, setTriangleVertex, type TriangleEdge, type TriangleVertex } from "./triangleComponentModel";
 import {
   getComponentVariants,
@@ -136,6 +137,8 @@ export type SchematicPropertyBatchCommand =
   | { kind: "component-scale"; scale: ComponentScale }
   | { kind: "component-inductor-layout"; layout: InductorLayout }
   | { kind: "component-clock"; clock: ComponentClock }
+  | { kind: "component-mux-select"; mode: MuxSelectMode }
+  | { kind: "component-mux-inputs"; value: string | number }
   | { kind: "component-transistor-circle"; visible: boolean }
   | { kind: "component-mos-thick-gate"; thick: boolean }
   | { kind: "rectangle-width"; value: string | number }
@@ -459,6 +462,17 @@ function preflightCommand(
       }
       return preflightComponentGeometryMutation(document, targets, (component) =>
         setComponentClock(component, command.clock)
+      );
+    case "component-mux-select":
+    case "component-mux-inputs":
+      if (command.kind === "component-mux-select" && !isMuxSelectMode(command.mode)) return invalidValue();
+      if (!onlyComponents(targets) || targets.components.some((component) => component.type !== "mux")) {
+        return incompatibleSelection();
+      }
+      return preflightComponentGeometryMutation(document, targets, (component) =>
+        command.kind === "component-mux-select"
+          ? setMuxSelectMode(component, command.mode)
+          : setMuxInputCount(component, command.value)
       );
     case "component-mos-thick-gate":
       if (typeof command.thick !== "boolean") return invalidValue();
@@ -812,6 +826,18 @@ function applyCommand(
         document,
         targets,
         (component) => setComponentClock(component, command.clock),
+        changed,
+        runtime
+      ) ? "document" : "incremental";
+      break;
+    case "component-mux-select":
+    case "component-mux-inputs":
+      renderScope = applyComponentGeometryMutation(
+        document,
+        targets,
+        (component) => command.kind === "component-mux-select"
+          ? setMuxSelectMode(component, command.mode)
+          : setMuxInputCount(component, command.value),
         changed,
         runtime
       ) ? "document" : "incremental";
@@ -1192,7 +1218,7 @@ function effectiveVariantMoveBehavior(
 ): SelectionMoveBehavior {
   return command.kind === "component-variant"
     && components.length > 0
-    && components.every((component) => isFunctionBlockType(component.type))
+    && components.every((component) => component.type === "adder" || isFunctionBlockType(component.type))
     ? "stretch"
     : command.moveBehavior;
 }
@@ -1664,6 +1690,10 @@ function successStatus(command: SchematicPropertyBatchCommand, count: number) {
     case "component-inductor-layout": return `${count} inductor${count === 1 ? "" : "s"} changed to ${command.layout} turn.`;
     case "component-clock":
       return `${count} component clock setting${count === 1 ? "" : "s"} updated.`;
+    case "component-mux-select":
+      return "MUX select lines updated.";
+    case "component-mux-inputs":
+      return "MUX input count updated.";
     case "component-transistor-circle":
       return `${count} transistor circle${count === 1 ? "" : "s"} updated.`;
     case "component-mos-thick-gate":

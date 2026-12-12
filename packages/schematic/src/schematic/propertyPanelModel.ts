@@ -121,6 +121,8 @@ export interface SchematicPropertyPanelComponentInput {
   variants?: SchematicPropertyPanelVariantInput;
   scale?: SchematicPropertyPanelVariantInput;
   clock?: SchematicPropertyPanelVariantInput;
+  muxSelect?: SchematicPropertyPanelVariantInput;
+  muxInputs?: AggregateValue<number>;
   dff?: SchematicPropertyPanelDffInput;
   filterKind?: SchematicPropertyPanelFilterKindInput;
   pinSettings?: readonly SchematicPropertyPanelPinSetting[];

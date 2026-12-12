@@ -9,7 +9,10 @@ describe("instance aliases in keyboard placement", () => {
     ["pass_g", "ate", "transmissionGate", "transmission_gate"],
     ["pass_gate", "", "transmissionGate", "transmission_gate"],
     ["NCH", "", "nmos", "nmos"],
-    ["pch", "", "pmos", "pmos"]
+    ["pch", "", "pmos", "pmos"],
+    ["add", "er", "adder", "adder"],
+    ["adder", "", "adder", "adder"],
+    ["plus", "", "plus", "plus"]
   ])("previews and accepts %s with Tab", (query, completion, expected, canonicalName) => {
     const root = document.createElement("div");
     root.innerHTML = '<div data-palette-items></div>';

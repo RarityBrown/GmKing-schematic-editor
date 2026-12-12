@@ -73,6 +73,7 @@ import {
 } from "./differentialOutputModel";
 import { dffSettings } from "./dffModel";
 import { isLogicGateType } from "./logicGateModel";
+import { MUX_SELECT_OPTIONS, muxInputCount, muxSelectMode } from "./muxModel";
 import {
   couplingPartnerId,
   findInductorCoupling,
@@ -271,6 +272,14 @@ function buildComponentInput(
     input.timeDomain = aggregateValues(components.map(functionBlockTimeDomainForInstance));
   }
 
+  if (components.every((component) => component.type === "mux")) {
+    input.muxInputs = aggregateValues(components.map(muxInputCount));
+    input.muxSelect = {
+      label: "Select lines",
+      options: MUX_SELECT_OPTIONS,
+      value: aggregateValues(components.map(muxSelectMode))
+    };
+  }
   if (components.every((component) => componentSupportsProperty(component, "clock"))) {
     input.clock = {
       label: "Clock",

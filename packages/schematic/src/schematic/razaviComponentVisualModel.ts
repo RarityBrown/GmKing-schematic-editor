@@ -63,6 +63,8 @@ import { isTransistorComponentType } from "./transistorCircleModel";
 import { differentialOutputsSame } from "./differentialOutputModel";
 import { dffSettings } from "./dffModel";
 import { componentClockForInstance, type ComponentClock } from "./clockModel";
+import { muxLabelLayout, muxTerminalSymbols } from "./symbols/muxSymbols";
+import { adderContentLayout, adderLeadSymbol } from "./symbols/adderSymbols";
 import {
   dffAccentSymbol,
   dffBodySymbol,
@@ -496,6 +498,7 @@ export function resolveRazaviComponentVisualModel(
   const def = resolveComponentDef(instance);
   const functionBlockModel = resolveFunctionBlockModel(instance);
   const clock = componentClockForInstance(instance);
+  const mux = def.type === "mux" ? muxTerminalSymbols(def, clock) : null;
   const visiblePinIds = new Set(def.pins.map((pin) => pin.id));
   const dffModel = def.type === "dff" ? dffSettings(instance) : null;
   const sourceWaveform = def.type === "voltageSource" ? voltageSourceWaveformFromSymbol(def.symbol) : null;
@@ -514,6 +517,10 @@ export function resolveRazaviComponentVisualModel(
     ? voltageSourceShellSymbol(def.size.width, def.size.height)
     : dffModel
     ? dffBodySymbol(def.size.width, def.size.height, dffModel, visiblePinIds)
+    : mux
+    ? mux.leads
+    : def.type === "adder"
+    ? adderLeadSymbol(def)
     : def.symbol === "plus" || def.symbol === "multiply"
     ? operatorSymbol(def.size.width, def.size.height, SYMBOL_STROKE_WIDTH, visiblePinIds)
     : def.symbol === "adc"
@@ -598,7 +605,7 @@ export function resolveRazaviComponentVisualModel(
     ? ""
     : functionBlockModel
       ? functionBlockModel.clockBubblePath
-      : clockBubblePathForInstance(def, clock);
+      : mux?.clockBubble ?? clockBubblePathForInstance(def, clock);
   const selected = !!options.selected;
   const deleted = !!instance.temporarilyDeleted;
   const preview = !!options.preview;
@@ -700,6 +707,10 @@ export function resolveRazaviComponentVisualModel(
           instance.mirrored,
           instance.rotation
         )
+      : mux
+      ? muxLabelLayout(def.size.width, def.size.height)
+      : def.type === "adder"
+      ? adderContentLayout(def, instance.mirrored)
       : functionBlockModel?.contentLayout ?? null,
     mirrored: instance.mirrored,
     selected,

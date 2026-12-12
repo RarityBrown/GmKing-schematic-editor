@@ -2,6 +2,7 @@ import { resolveComponentDef, resolveComponentPinOptions } from "./catalog";
 import { TRIANGLE_EDGES, TRIANGLE_VERTICES, TRIANGLE_MAX_COORDINATE, TRIANGLE_MAX_PIN_COUNT, trianglePinCountKey, triangleVertexKey, triangleSettings, validTriangleSettings } from "./triangleComponentModel";
 import { GRID_SIZE } from "./types";
 import { COMPONENT_CLOCK_OPTIONS, COMPONENT_CLOCK_VALUE_KEY, supportsOptionalClock } from "./clockModel";
+import { DEFAULT_MUX_INPUTS, MAX_MUX_INPUTS, MUX_INPUT_COUNT_KEY, MUX_SELECT_MODE_KEY, MUX_SELECT_OPTIONS, parseMuxInputCount } from "./muxModel";
 import { DFF_VALUE_KEYS, DFF_SETTING_OPTIONS, type DffSettingProperty } from "./dffModel";
 import { DIFFERENTIAL_OUTPUTS_SAME_VALUE_KEY } from "./differentialOutputModel";
 import { FILTER_KIND_OPTIONS, FILTER_KIND_VALUE_KEY, FUNCTION_BLOCK_TIME_DOMAIN_OPTIONS, FUNCTION_BLOCK_TIME_DOMAIN_VALUE_KEY, isFunctionBlockType } from "./functionBlockModel";
@@ -49,6 +50,13 @@ export const COMPONENT_VALUE_RULES: readonly ComponentValueRule[] = [
   enumeration(DIFFERENTIAL_OUTPUTS_SAME_VALUE_KEY, booleanValues),
   { ...enumeration(TRANSISTOR_CIRCLE_VALUE_KEY, booleanValues, component => isTransistorComponentType(component.type)), unsupportedExpected: "a setting for an NMOS, PMOS, NPN, or PNP transistor" },
   enumeration(COMPONENT_CLOCK_VALUE_KEY, COMPONENT_CLOCK_OPTIONS.map(option => option.id), component => supportsOptionalClock(component.type)),
+  enumeration(MUX_SELECT_MODE_KEY, MUX_SELECT_OPTIONS.map(option => option.id), only("mux")),
+  {
+    key: MUX_INPUT_COUNT_KEY,
+    supports: only("mux"),
+    valid: (value) => parseMuxInputCount(value) !== null,
+    expected: `an integer from ${DEFAULT_MUX_INPUTS} to ${MAX_MUX_INPUTS}`
+  },
   enumeration(FUNCTION_BLOCK_TIME_DOMAIN_VALUE_KEY, FUNCTION_BLOCK_TIME_DOMAIN_OPTIONS.map(option => option.value), component => isFunctionBlockType(component.type)),
   enumeration(FILTER_KIND_VALUE_KEY, FILTER_KIND_OPTIONS.map(option => option.value), only("filter")),
   ...(Object.keys(DFF_VALUE_KEYS) as DffSettingProperty[]).map(property => enumeration(DFF_VALUE_KEYS[property], DFF_SETTING_OPTIONS[property].map(option => option.value), only("dff"))),

@@ -17,6 +17,7 @@ const OPTIONAL_CLOCK_COMPONENT_TYPES = new Set<ComponentType>([
   "comparator",
   "diffComparator",
   "slicer",
+  "mux",
   "integrator",
   "differentiator",
   "delay",

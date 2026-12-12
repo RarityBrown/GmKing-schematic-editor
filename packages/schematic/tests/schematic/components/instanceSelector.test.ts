@@ -19,6 +19,12 @@ describe("schematic instance palette search", () => {
     expect(findInstancePaletteMatches("sli")).toEqual(["slicer"]);
   });
 
+  it("offers both operators and ranks their canonical names before their aliases", () => {
+    expect(findInstancePaletteMatches("adder")).toEqual(["adder", "plus"]);
+    expect(findInstancePaletteMatches("plus")).toEqual(["plus", "adder"]);
+    expect(findInstancePaletteMatches("plu")).toEqual(["plus", "adder"]);
+  });
+
   it("namespaces combobox and listbox IDs for independently mounted editors", () => {
     const first = selectorFixture();
     const second = selectorFixture();

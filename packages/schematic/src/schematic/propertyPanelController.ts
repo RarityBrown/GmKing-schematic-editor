@@ -39,6 +39,7 @@ import {
   type InductorLayout
 } from "./inductorModel";
 import { isComponentClock, type ComponentClock } from "./clockModel";
+import { isMuxSelectMode, type MuxSelectMode } from "./muxModel";
 import {
   aggregateIsUniform,
   uniformValue,
@@ -117,6 +118,8 @@ export interface SchematicPropertyPanelControllerCallbacks {
   onComponentVariantChange?: (value: string) => void;
   onComponentScaleChange?: (value: ComponentScale) => void;
   onComponentClockChange?: (value: ComponentClock) => void;
+  onMuxSelectModeChange?: (mode: MuxSelectMode) => void;
+  onMuxInputCountCommit?: (value: string) => void;
   onComponentDffSettingChange?: (
     property: DffSettingProperty,
     value: DffSettings[DffSettingProperty]
@@ -249,6 +252,10 @@ type PropertyPanelElements = {
   clockRow: HTMLElement;
   clockSelect: HTMLSelectElement;
   clockSegmented: HTMLElement;
+  muxSelectRow: HTMLElement | null;
+  muxSelect: HTMLElement | null;
+  muxInputsRow: HTMLElement | null;
+  muxInputs: HTMLInputElement | null;
   dffRows: NodeListOf<HTMLElement>;
   filterKindRow: HTMLElement;
   filterKindSelect: HTMLSelectElement;
@@ -297,6 +304,7 @@ const PROPERTY_EDIT_SELECTOR = [
   "[data-property-vsource-field]",
   "[data-property-ref]",
   "[data-property-value]",
+  "[data-property-mux-inputs]",
   "[data-property-note-font-size]",
   "[data-property-note-width]",
   "[data-property-net-label]",
@@ -562,6 +570,10 @@ export class SchematicPropertyPanelController {
       clockRow,
       clockSelect,
       clockSegmented,
+      muxSelectRow: this.root.querySelector<HTMLElement>("[data-property-mux-select-row]"),
+      muxSelect: this.root.querySelector<HTMLElement>("[data-property-mux-select]"),
+      muxInputsRow: this.root.querySelector<HTMLElement>("[data-property-mux-inputs-row]"),
+      muxInputs: this.root.querySelector<HTMLInputElement>("[data-property-mux-inputs]"),
       dffRows,
       filterKindRow,
       filterKindSelect,
@@ -628,6 +640,8 @@ export class SchematicPropertyPanelController {
     elements.variantRow.hidden = true;
     elements.scaleRow.hidden = true;
     elements.clockRow.hidden = true;
+    if (elements.muxSelectRow) elements.muxSelectRow.hidden = true;
+    if (elements.muxInputsRow) elements.muxInputsRow.hidden = true;
     elements.dffRows.forEach((row) => {
       row.hidden = true;
       row.querySelectorAll<HTMLButtonElement>("[data-property-dff-setting]").forEach((button) => {
@@ -978,6 +992,21 @@ export class SchematicPropertyPanelController {
         component.clock.value,
         "propertyClockValue"
       );
+    }
+    if (elements.muxInputsRow && elements.muxInputs) {
+      elements.muxInputsRow.hidden = !component.muxInputs;
+      if (component.muxInputs) this.syncTextAggregate(elements.muxInputs, component.muxInputs, String);
+    }
+    if (elements.muxSelectRow && elements.muxSelect) {
+      elements.muxSelectRow.hidden = !component.muxSelect;
+      if (component.muxSelect) {
+        this.syncSegmentedButtons(
+          elements.muxSelect,
+          component.muxSelect.options.map((option) => ({ value: option.id, label: option.label })),
+          component.muxSelect.value,
+          "propertyMuxSelectValue"
+        );
+      }
     }
     this.syncDff(elements, component.dff);
     elements.filterKindRow.hidden = !component.filterKind;
@@ -1429,6 +1458,10 @@ export class SchematicPropertyPanelController {
         commit: callbacks.onComponentValueCommit ?? callbacks.onComponentValueChange,
         cancel: callbacks.onComponentValueCancel
       },
+      "data-property-mux-inputs": {
+        kind: "text",
+        commit: callbacks.onMuxInputCountCommit
+      },
       "data-property-note-font-size": {
         kind: "text",
         start: callbacks.onNoteFontSizeEditStart,
@@ -1808,6 +1841,13 @@ export class SchematicPropertyPanelController {
       event.preventDefault();
       const clock = clockButton.dataset.propertyClockValue;
       if (isComponentClock(clock)) this.callbacks.onComponentClockChange?.(clock);
+      return;
+    }
+    const muxSelectButton = this.closestInRoot<HTMLButtonElement>(event, "[data-property-mux-select-value]");
+    if (muxSelectButton && !muxSelectButton.disabled) {
+      event.preventDefault();
+      const mode = muxSelectButton.dataset.propertyMuxSelectValue;
+      if (isMuxSelectMode(mode)) this.callbacks.onMuxSelectModeChange?.(mode);
       return;
     }
     const couplingColorSwatch = this.closestInRoot<HTMLButtonElement>(event, "[data-coupling-color-swatch]");

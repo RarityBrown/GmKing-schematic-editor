@@ -5,6 +5,7 @@ import { componentLabelVisible } from "./componentPropertyModel";
 import { componentSymbolBounds, svgPathBounds, type Rect } from "./view-geometry";
 import { measureSymbolText, type SymbolContentLayout } from "./symbolContentModel";
 import { isFunctionBlockType } from "./functionBlockModel";
+import { muxLabelLayout } from "./symbols/muxSymbols";
 
 type Appearance = ReturnType<typeof resolveRazaviComponentVisualModel>;
 
@@ -36,7 +37,9 @@ export function scaleComponentAppearance(base: Appearance, instance: ComponentIn
     const y = result.labelLayout.y - frame.y;
     result.labelTransform = instance.rotation ? `rotate(${-instance.rotation} ${x} ${y})` : "";
   }
-  result.symbolContentLayout = scaleContent(base.symbolContentLayout, def, scale);
+  result.symbolContentLayout = def.type === "mux"
+    ? muxLabelLayout(def.size.width, def.size.height, scale)
+    : scaleContent(base.symbolContentLayout, def, scale);
   return result;
 }
 
